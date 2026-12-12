@@ -1,0 +1,22 @@
+	# ⚠️ 本文件由 make render 自动生成，禁止手工修改
+	# 修改 SLO 请编辑 slos/ 下源文件后重新渲染
+	apiVersion: v1
+	kind: ConfigMap
+	metadata:
+	  name: sloth-prometheus-rules
+	  namespace: monitoring
+	  labels:
+	    app.kubernetes.io/name: sloth-prometheus-rules
+	data:
+	  web-api.yaml: |
+	    groups:
+	      - name: sloth-slo-sli-recordings-web-api-http-availability
+	        rules:
+	          - record: slo:sli_error:ratio_rate5m
+	            expr: ...        # 实际内容以 sloth generate 产物为准
+	          - record: slo:sli_error:ratio_rate30m
+	            expr: ...
+	      - name: sloth-slo-alerts-web-api-http-availability
+	        rules:
+	          - alert: ...
+	            expr: ...        # 多窗口燃尽告警（14.4x / 6x）
