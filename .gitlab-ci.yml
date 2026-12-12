@@ -1,0 +1,16 @@
+	stages: [verify]
+	slo-verify:
+	  stage: verify
+	  image: docker:27
+	  services: [docker:27-dind]
+	  before_script:
+	    - apk add --no-cache make curl
+	    - curl -sLO "https://dl.k8s.io/release/$(curl -Ls https://dl.k8s.io/release/stable.txt)/bin/linux/amd64/kubectl"
+	    - install kubectl /usr/local/bin/
+	  script:
+	    - make check
+	    # 防漂移：渲染产物必须随源码一起提交，否则 CI 失败
+	    - git diff --exit-code -- sloth/ConfigMap/
+	  rules:
+	    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+	      changes: ["sloth/**/*"]
