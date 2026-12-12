@@ -1,0 +1,33 @@
+	apiVersion: v1
+	kind: ConfigMap
+	metadata:
+	  name: alertmanager-config
+	  namespace: monitoring
+	data:
+	  alertmanager.yml: |
+	    global:
+	      resolve_timeout: 5m
+	    route:
+	      receiver: default
+	      group_by: ["alertname", "sloth_service", "sloth_slo"]
+	      group_wait: 30s
+	      group_interval: 5m
+	      repeat_interval: 4h
+	      routes:
+	        # Sloth page 告警（燃尽 14.4x）→ 电话值班
+	        - matchers: ['severity = "critical"']
+	          receiver: oncall-page
+	          repeat_interval: 1h
+	        # Sloth ticket 告警（燃尽 6x）→ 工单/IM
+	        - matchers: ['severity = "warning"']
+	          receiver: ticket-im
+	    receivers:
+	      - name: default
+	      - name: oncall-page
+	        webhook_configs:                      # 替换为值班系统 webhook
+	          - url: http://oncall-webhook.example.com/page
+	            send_resolved: true
+	      - name: ticket-im
+	        webhook_configs:                      # 替换为钉钉/企微/工单 webhook
+	          - url: http://im-webhook.example.com/ticket
+	            send_resolved: true
