@@ -1,0 +1,48 @@
+	apiVersion: sloth.slok.dev/v1
+	kind: PrometheusSLO
+	metadata:
+	  name: web-api
+	  labels:
+	    team: platform
+	spec:
+	  service: web-api
+	  slos:
+	    - name: http-availability
+	      objective: 99.9
+	      description: 可用性：非 5xx 响应占比 ≥ 99.9%（30 天窗口）
+	      sli:
+	        event:
+	          query: |
+	            sum(rate(http_requests_total{job="web-api",code!~"5.."}[{{.window}}]))
+	          totalQuery: |
+	            sum(rate(http_requests_total{job="web-api"}[{{.window}}]))
+	      alerting:
+	        pageAlert:
+	          labels:
+	            severity: critical
+	            team: platform
+	          annotations:
+	            summary: "[{{ $labels.sloth_service }}/{{ $labels.sloth_slo }}] 错误预算燃尽 14.4x，立即处理"
+	            runbook_url: https://wiki.example.com/runbook/web-api
+	        ticketAlert:
+	          labels:
+	            severity: warning
+	          annotations:
+	            summary: "[{{ $labels.sloth_service }}/{{ $labels.sloth_slo }}] 错误预算燃尽 6x，请建单跟进"
+	    - name: http-latency-p99
+	      objective: 99
+	      description: 时延：P99 < 300ms 的请求占比 ≥ 99%
+	      sli:
+	        event:
+	          query: |
+	            sum(rate(http_request_duration_seconds_bucket{job="web-api",le="0.3"}[{{.window}}]))
+	          totalQuery: |
+	            sum(rate(http_request_duration_seconds_count{job="web-api"}[{{.window}}]))
+	      alerting:
+	        pageAlert:
+	          labels:
+	            severity: critical
+	            team: platform
+	        ticketAlert:
+	          labels:
+	            severity: warning
