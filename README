@@ -1,0 +1,35 @@
+按你们的规范（每个应用一个目录 → 按资源类型分子目录 → 根 kustomization.yaml 聚合）重新组织。先明确一点：原生 Prometheus 场景下，Sloth 不以常驻服务部署在集群内（operator 模式依赖 prometheus-operator 的 CRD），而是以 CLI 存在于 CI，sloth/ 目录就是它的"部署产物"——SLO 规则 ConfigMap。
+
+一、目录结构
+	monitoring/                                    # GitOps 仓库中的应用目录
+	├── kustomization.yaml                         # 聚合入口
+	├── Makefile                                   # 渲染/校验/发布
+	├── .gitlab-ci.yml
+	│
+	├── sloth/                                     # ★ 核心：SLO 即代码
+	│   ├── kustomization.yaml
+	│   ├── slos/                                  # SLO 源文件（人工维护、Code Review 对象）
+	│   │   └── web-api.yaml
+	│   └── ConfigMap/
+	│       └── sloth-prometheus-rules.yaml        # make render 生成，禁止手改
+	│
+	├── prometheus/
+	│   ├── kustomization.yaml
+	│   ├── ServiceAccount/
+	│   │   └── prometheus-rbac.yaml
+	│   ├── ConfigMap/
+	│   │   └── prometheus-config.yaml             # ★ 含 rule_files 指向 SLO 规则
+	│   ├── Service/
+	│   │   └── prometheus.yaml
+	│   └── StatefulSet/
+	│       └── prometheus.yaml                    # ★ 含规则挂载 + reloader sidecar
+	│
+	└── alertmanager/
+	    ├── kustomization.yaml
+	    ├── ConfigMap/
+	    │   └── alertmanager-config.yaml           # ★ page/ticket 分级路由
+	    ├── Service/
+	    │   └── alertmanager.yaml
+	    └── StatefulSet/
+	        └── alertmanager.yaml
+
