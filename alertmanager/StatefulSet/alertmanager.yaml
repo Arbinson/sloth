@@ -1,0 +1,39 @@
+	apiVersion: apps/v1
+	kind: StatefulSet
+	metadata:
+	  name: alertmanager
+	  namespace: monitoring
+	  labels:
+	    app: alertmanager
+	spec:
+	  serviceName: alertmanager
+	  replicas: 1
+	  selector:
+	    matchLabels:
+	      app: alertmanager
+	  template:
+	    metadata:
+	      labels:
+	        app: alertmanager
+	    spec:
+	      containers:
+	        - name: alertmanager
+	          image: prom/alertmanager:v0.27.0
+	          args:
+	            - --config.file=/etc/alertmanager/alertmanager.yml
+	            - --storage.path=/alertmanager
+	          ports:
+	            - name: web
+	              containerPort: 9093
+	          volumeMounts:
+	            - name: config
+	              mountPath: /etc/alertmanager/alertmanager.yml
+	              subPath: alertmanager.yml
+	            - name: data
+	              mountPath: /alertmanager
+	      volumes:
+	        - name: config
+	          configMap:
+	            name: alertmanager-config
+	        - name: data
+	          emptyDir: {}
