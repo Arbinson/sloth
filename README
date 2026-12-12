@@ -33,3 +33,28 @@
 	    └── StatefulSet/
 	        └── alertmanager.yaml
 
+使用流程（4 步闭环）
+	# ① 新增/修改 SLO：编辑 sloth/slos/web-api.yaml
+	# ② 渲染 + 校验
+	make check
+	# ③ 提交源码 + 产物（CI 校验防漂移）
+	git add sloth/slos/ sloth/ConfigMap/ && git commit -m "feat(slo): add web-api SLO" && git push
+	# ④ GitOps 同步（ArgoCD 指向 monitoring/ 目录）或手动 kustomize build . | kubectl apply -f -
+	#    → CM 更新 → reloader 触发 Prometheus /-/reload，规则秒级生效，无需重启
+
+验证
+	kubectl -n monitoring get cm sloth-prometheus-rules
+	kubectl -n monitoring logs sts/prometheus -c rules-reloader --tail=20   # 看 reload 日志
+	kubectl -n monitoring port-forward svc/prometheus 9090:9090
+	# 规则已加载（组名以 sloth- 开头）
+	curl -s 'http://localhost:9090/api/v1/rules' | jq '[.data.groups[].name] | map(select(startswith("sloth")))'
+	# 录制指标已产出（约等 1 个评估周期）
+	curl -s 'http://localhost:9090/api/v1/query' \
+	  --data-urlencode 'query=slo:sli_error:ratio_rate5m' | jq
+
+关键注意点
+已有 Prometheus 无需重建：只做 3 处改动——rule_files 加通配、挂载 sloth-prometheus-rules CM、加 reloader sidecar（并确保 --web.enable-lifecycle）
+ConfigMap 1MiB 上限（etcd 限制）：SLO 数量很多时拆成多个 CM，分别挂载到 rules/、rules-2/ 并在 rule_files 各加一条通配
+防漂移是纪律：slos/（评审对象）与 ConfigMap/（产物）必须同一 commit 提交，CI git diff --exit-code 强制保证
+命名稳定性：service/slo.name 决定生成序列的 sloth_service/sloth_slo 标签，随意改名会导致历史指标断链
+格式兼容：slos/ 使用 PrometheusSLO 格式，CLI 可直接消费；未来若迁移 kube-prometheus-stack，同一份 SLO 源文件可无缝改为 operator 模式管理
